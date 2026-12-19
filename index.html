@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#10131b">
+<title>Humanoit Mobile — Stage 1</title>
+<style>
+:root{--bg:#10131b;--panel:#191e2a;--panel2:#202737;--line:#30394c;--text:#eef2fa;--muted:#9ca8bc;--accent:#83a7ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:15px 16px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brand{font-weight:800;letter-spacing:2px;font-size:17px}.sub{color:var(--muted);font-size:11px;margin-top:3px}
+main{max-width:1050px;margin:auto;padding:12px;display:grid;gap:12px}
+.viewer{height:min(54vh,480px);min-height:300px;position:relative;background:radial-gradient(ellipse at 50% 40%,#303c54 0%,#1a2232 45%,#111722 100%);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#scene{width:100%;height:100%;display:block;touch-action:none}
+.viewtag{position:absolute;left:12px;top:12px;background:#0d121dcc;padding:7px 10px;border-radius:8px;color:#dce6fa;font-size:11px}
+.controls3d{position:absolute;right:10px;bottom:10px;display:flex;gap:7px}
+button,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+button:active{transform:scale(.98)}button.primary{background:#3159a7;border-color:#527ed1}
+.tabs{display:flex;gap:8px;overflow:auto;padding-bottom:2px}
+.tabs button{white-space:nowrap;flex:1}.tabs button.active{background:#304a78;border-color:#7299e8}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.toprow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+h2{font-size:15px;margin:0}small,.hint{color:var(--muted)}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.field{min-width:0}.fieldhead{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.fieldhead label{font-size:13px}.value{color:#b9ccff;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.note{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
+select{width:100%}
+@media(min-width:760px){main{grid-template-columns:1.2fr .8fr;align-items:start}.viewer{height:70vh;max-height:680px;grid-row:span 3}.tabs{grid-column:2}.panel{grid-column:2}}
+@media(max-width:430px){.fields{grid-template-columns:1fr}.viewer{height:48vh;min-height:280px}}
+</style>
+</head>
+<body>
+<header><div><div class="brand">HUMANOIT MOBILE</div><div class="sub">3D CHARACTER STUDIO · STAGE 1</div></div><span class="sub">Prototype 0.1</span></header>
+<main>
+<section class="viewer">
+<canvas id="scene"></canvas>
+<div class="viewtag" id="viewtag">3D PREVIEW · DRAG TO ROTATE</div>
+<div class="controls3d"><button id="resetView" aria-label="Reset view">Reset view</button><button id="zoomIn">＋</button><button id="zoomOut">－</button></div>
+</section>
+<div class="tabs">
+<button class="active" data-tab="body">Body</button><button data-tab="face">Face</button><button data-tab="style">Style</button>
+</div>
+<section class="panel">
+<div class="toprow"><h2 id="panelTitle">Body proportions</h2><select id="characterType" aria-label="Character type"><option value="male">Male</option><option value="female">Female</option></select></div>
+<div id="controls" class="fields"></div>
+<div class="actions"><button class="primary" id="resetSliders">Reset adjustments</button><button id="savePreset">Save settings</button><button id="loadPreset">Load settings</button></div>
+</section>
+<section class="panel">
+<h2 style="margin-bottom:8px">Stage 1 notes</h2>
+<p class="note">This is the first interactive prototype. The current figure is a simple 3D mannequin, not a realistic scanned human. The sliders adjust its basic proportions. Realistic skin, detailed anatomy, clothing, hair, and advanced face/body morph targets will be added in later stages. Your saved settings stay in this browser on this device.</p>
+</section>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.querySelector('#scene');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(35,canvas.clientWidth/canvas.clientHeight,.1,100);
+camera.position.set(0,1.5,7.5);
+scene.add(new THREE.HemisphereLight(0xc8dcff,0x34303a,2));
+const key=new THREE.DirectionalLight(0xffe4cf,3);key.position.set(3,6,5);key.castShadow=true;scene.add(key);
+const fill=new THREE.DirectionalLight(0x8eafff,1.3);fill.position.set(-4,2,-3);scene.add(fill);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(2.4,64),new THREE.MeshStandardMaterial({color:0x252f43,roughness:.85}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-1.15;floor.receiveShadow=true;scene.add(floor);
+const root=new THREE.Group();scene.add(root);
+const mat=new THREE.MeshStandardMaterial({color:0xb98265,roughness:.72});
+const shirtMat=new THREE.MeshStandardMaterial({color:0x526eaa,roughness:.8});
+const pantsMat=new THREE.MeshStandardMaterial({color:0x30394b,roughness:.9});
+const darkMat=new THREE.MeshStandardMaterial({color:0x382b28,roughness:.85});
+function ellipsoid(parent,matr,pos,scale){const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),matr);m.position.set(...pos);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function limb(parent,matr,a,b,r1,r2){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A);const m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),20),matr);m.position.copy(A.add(B).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());m.castShadow=true;parent.add(m);return m}
+const parts={};
+function build(){
+ while(root.children.length)root.remove(root.children[0]);
+ Object.keys(parts).forEach(k=>delete parts[k]);
+ const gender=document.querySelector('#characterType').value;
+ const p=state;
+ const torsoW=p.chest/100, waistW=p.waist/100, hipW=p.hips/100, armW=p.arms/100, thighW=p.thighs/100, headW=p.head/100;
+ // legs
+ for(const s of [-1,1]){
+  const x=s*.23*hipW;
+  limb(root,pantsMat,[x,-.05,0],[x*1.05,-.88,0],.16*thighW,.105*thighW);
+  ellipsoid(root,pantsMat,[x*1.05,-.88,0],[.105,.12,.19]);
+  limb(root,mat,[x*1.05,-.94,0],[x*1.05,-1.08,0],.07,.07);
+  ellipsoid(root,mat,[x*1.05,-1.08,.08],[.12,.07,.22]);
+ }
+ // pelvis and torso
+ parts.hips=ellipsoid(root,pantsMat,[0,-.02,0],[.38*hipW,.25,.22]);
+ parts.torso=ellipsoid(root,shirtMat,[0,.52,0],[.34*torsoW,.57,.22]);
+ parts.waist=ellipsoid(root,shirtMat,[0,.22,0],[.28*waistW,.28,.205]);
+ // neck, head
+ limb(root,mat,[0,.95,0],[0,1.14,0],.105,.10);
+ parts.head=ellipsoid(root,mat,[0,1.39,0],[.23*headW,.30*headW,.22]);
+ // ears
+ for(const s of [-1,1])ellipsoid(root,mat,[s*.235*headW,1.40,0],[.045,.075,.035]);
+ // hair cap
+ ellipsoid(root,darkMat,[0,1.58,0],[.235*headW,.16*headW,.225]);
+ // eyes, nose, mouth (simple mannequin details)
+ for(const s of [-1,1]){
+  ellipsoid(root,new THREE.MeshStandardMaterial({color:0xf4eee6}),[s*.085*headW,1.43,.194],[.043,.027,.018]);
+  ellipsoid(root,new THREE.MeshStandardMaterial({color:0x302b27}),[s*.085*headW,1.43,.211],[.015,.018,.009]);
+ }
+ ellipsoid(root,mat,[0,1.375,.22],[.035,.055,.045]);
+ ellipsoid(root,new THREE.MeshStandardMaterial({color:0x70433e}),[0,1.315,.205],[.065,.018,.018]);
+ // arms
+ for(const s of [-1,1]){
+  const shoulder=[s*.36*torsoW,.79,0],elbow=[s*(.49*torsoW+.08),.38,0],hand=[s*(.52*torsoW+.08),-.02,0];
+  ellipsoid(root,shirtMat,shoulder,[.13*armW,.15,.14]);
+  limb(root,shirtMat,shoulder,elbow,.105*armW,.075*armW);
+  limb(root,mat,elbow,hand,.075*armW,.055*armW);
+  ellipsoid(root,mat,hand,[.075*armW,.10,.065]);
+ }
+}
+const defaults={chest:100,waist:100,hips:100,arms:100,thighs:100,head:100,belly:100,eyeSize:100,nose:100,mouth:100,brow:100,ears:100};
+let state={...defaults};
+const config={
+ body:[['chest','Chest width',65,140],['waist','Waist width',65,140],['hips','Hip width',65,145],['arms','Arm size',65,145],['thighs','Thigh size',65,145],['belly','Stomach fullness',65,145]],
+ face:[['head','Head size',85,120],['eyeSize','Eye size',70,140],['nose','Nose size',70,140],['mouth','Mouth size',70,140],['brow','Eyebrow size',70,140],['ears','Ear size',70,140]],
+ style:[]
+};
+let tab='body';
+function renderControls(){
+ const holder=document.querySelector('#controls');holder.innerHTML='';
+ document.querySelector('#panelTitle').textContent=tab==='body'?'Body proportions':tab==='face'?'Face proportions':'Appearance';
+ if(tab==='style'){holder.innerHTML='<p class="note">Hair, clothing, skin tone and detailed materials are planned for a later stage. The current prototype uses simple placeholder materials.</p>';return}
+ for(const [key,label,min,max] of config[tab]){
+  const wrap=document.createElement('div');wrap.className='field';
+  wrap.innerHTML=`<div class="fieldhead"><label for="${key}">${label}</label><span class="value" id="${key}Value">${state[key]}%</span></div><input id="${key}" type="range" min="${min}" max="${max}" value="${state[key]}">`;
+  holder.append(wrap);
+  wrap.querySelector('input').addEventListener('input',e=>{state[key]=+e.target.value;document.querySelector('#'+key+'Value').textContent=state[key]+'%';build();});
+ }
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');tab=b.dataset.tab;renderControls()}));
+document.querySelector('#characterType').addEventListener('change',build);
+document.querySelector('#resetSliders').addEventListener('click',()=>{state={...defaults};renderControls();build()});
+document.querySelector('#savePreset').addEventListener('click',()=>{localStorage.setItem('humanoit-stage1',JSON.stringify({state,type:document.querySelector('#characterType').value}));alert('Settings saved on this device.')});
+document.querySelector('#loadPreset').addEventListener('click',()=>{const v=localStorage.getItem('humanoit-stage1');if(!v){alert('No saved settings yet.');return}const d=JSON.parse(v);state={...defaults,...d.state};document.querySelector('#characterType').value=d.type||'male';renderControls();build()});
+let target=0,drag=false,lastX=0,lastY=0;
+canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;root.rotation.y+=(e.clientX-lastX)*.01;root.rotation.x=Math.max(-.25,Math.min(.25,root.rotation.x+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY});
+canvas.addEventListener('pointerup',()=>drag=false);canvas.addEventListener('pointercancel',()=>drag=false);
+document.querySelector('#zoomIn').onclick=()=>camera.position.z=Math.max(4,camera.position.z-.5);
+document.querySelector('#zoomOut').onclick=()=>camera.position.z=Math.min(11,camera.position.z+.5);
+document.querySelector('#resetView').onclick=()=>{root.rotation.set(0,0,0);camera.position.set(0,1.5,7.5)};
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(canvas);
+function animate(){requestAnimationFrame(animate);renderer.render(scene,camera)}build();renderControls();animate();
+</script>
+</body>
+</html>
